@@ -19,5 +19,19 @@
 #include <common.h>
 
 word_t expr(char *e, bool *success);
+typedef struct watchpoint {
+  int NO;
+  struct watchpoint *next;
+
+  char expr[128];    // 表达式
+  word_t value;      // 上次求值结果
+  /* TODO: Add more members if necessary */
+
+} WP;
+
+
+
+
+
 
 #endif

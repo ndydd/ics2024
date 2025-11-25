@@ -24,8 +24,40 @@ const char *regs[] = {
 };
 
 void isa_reg_display() {
+for (int i = 0; i < 32; i++) {
+    printf("%-3s: 0x%08x\n", regs[i], cpu.gpr[i]);
+  }
+  printf("pc : 0x%08x\n", cpu.pc);
 }
 
 word_t isa_reg_str2val(const char *s, bool *success) {
+  if (success) *success = false;
+
+  // 跳过首字母 '$'
+  if (s[0] == '$') s++;
+
+  // 支持 x<num> 格式，例如 x10, x1, x31
+  if (s[0] == 'x') {
+    int idx = atoi(s + 1);
+    if (idx >= 0 && idx < 32) {
+      if (success) *success = true;
+      return cpu.gpr[idx];
+    }
+  }
+
+  // 按寄存器名字匹配 ("ra", "sp", "a0" ...)
+  for (int i = 0; i < 32; i++) {
+    if (strcmp(s, regs[i]) == 0) {
+      if (success) *success = true;
+      return cpu.gpr[i];
+    }
+  }
+
+  // 支持 pc
+  if (strcmp(s, "pc") == 0) {
+    if (success) *success = true;
+    return cpu.pc;
+  }
+
   return 0;
 }
