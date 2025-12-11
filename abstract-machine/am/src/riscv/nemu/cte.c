@@ -7,10 +7,36 @@ static Context* (*user_handler)(Event, Context*) = NULL;
 Context* __am_irq_handle(Context *c) {
   if (user_handler) {
     Event ev = {0};
-    switch (c->mcause) {
-      default: ev.event = EVENT_ERROR; break;
-    }
+    uint32_t mcause = c->mcause;
+    uint32_t code   = mcause & 0x7fffffff;  // low bits
+    uint32_t intr   = mcause >> 31;         // high bit = interrupt?
+    if (intr) {
+      // ---------------- Interrupts ----------------
+      switch (code) {
+        case 7:    // Machine timer interrupt
+          ev.event = EVENT_IRQ_TIMER;
+          break;
 
+        default:
+          ev.event = EVENT_ERROR;
+          break;
+      }
+    }
+    else {
+      // ---------------- Exceptions ----------------
+      switch (code) {
+        case 11:   // ECALL from M-mode (ecall)
+        case 8:    // ECALL from U-mode (if needed)
+          ev.event = EVENT_YIELD;
+          // ecall 返回需要 PC+4
+          c->mepc += 4;
+          break;
+
+        default:
+          ev.event = EVENT_ERROR;
+          break;
+      }
+    }
     c = user_handler(ev, c);
     assert(c != NULL);
   }
@@ -26,7 +52,6 @@ bool cte_init(Context*(*handler)(Event, Context*)) {
 
   // register event handler
   user_handler = handler;
-
   return true;
 }
 

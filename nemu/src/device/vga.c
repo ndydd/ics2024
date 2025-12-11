@@ -71,10 +71,28 @@ static inline void update_screen() {
 #endif
 #endif
 
+// typedef struct {
+//   int x, y;
+//   void *pixels;
+//   int w, h;
+//   bool sync;
+// } GPU_FBDRAW_T;
+
 void vga_update_screen() {
   // TODO: call `update_screen()` when the sync register is non-zero,
   // then zero out the sync register
+
+  // AM 模式，检查 sync 标志
+  //GPU_FBDRAW_T *gpu = (GPU_FBDRAW_T *)(&vgactl_port_base[0]);
+  //Log(FMT_WORD, vgactl_port_base[1]);
+  if (vgactl_port_base[1]) {
+    //Log(FMT_WORD, vgactl_port_base[1]);
+    update_screen();  // 刷新屏幕
+    vgactl_port_base[1] = false; // 清零 sync
+  }
+
 }
+
 
 void init_vga() {
   vgactl_port_base = (uint32_t *)new_space(8);

@@ -24,6 +24,13 @@ static uint8_t *pmem = NULL;
 static uint8_t pmem[CONFIG_MSIZE] PG_ALIGN = {};
 #endif
 
+///////////////////////////////////////////////////////
+//MTRACE CONTROL
+
+//static bool MTRACE = true;
+
+///////////////////////////////////////////////////////
+
 uint8_t* guest_to_host(paddr_t paddr) { return pmem + paddr - CONFIG_MBASE; }
 paddr_t host_to_guest(uint8_t *haddr) { return haddr - pmem + CONFIG_MBASE; }
 
@@ -50,7 +57,20 @@ void init_mem() {
   Log("physical memory area [" FMT_PADDR ", " FMT_PADDR "]", PMEM_LEFT, PMEM_RIGHT);
 }
 
+
 word_t paddr_read(paddr_t addr, int len) {
+  //unuse to improve efficency
+  ///////////////////////////////////////////////////////////////////////////////////////
+
+  // if (MTRACE){
+  //   if (likely(in_pmem(addr)))
+  //     printf("MR: " FMT_PADDR " Data: " FMT_WORD "\n", addr, pmem_read(addr, len));
+  //   else{
+  //     printf("MR: Out of bound!\n");
+  //   }
+  // }
+
+  ////////////////////////////////////////////////////////////////////////////////////////
   if (likely(in_pmem(addr))) return pmem_read(addr, len);
   IFDEF(CONFIG_DEVICE, return mmio_read(addr, len));
   out_of_bound(addr);
@@ -58,6 +78,18 @@ word_t paddr_read(paddr_t addr, int len) {
 }
 
 void paddr_write(paddr_t addr, int len, word_t data) {
+  //unuse to improve efficency
+  ////////////////////////////////////////////////////////////////////////////////////////
+
+  // if (MTRACE){
+  //   if (likely(in_pmem(addr)))
+  //     printf("MW: " FMT_PADDR " Data: " FMT_WORD "\n", addr, data);
+  //   else{
+  //     printf("MW: Out of bound!\n");
+  //   }
+  // }
+
+  ////////////////////////////////////////////////////////////////////////////////////////
   if (likely(in_pmem(addr))) { pmem_write(addr, len, data); return; }
   IFDEF(CONFIG_DEVICE, mmio_write(addr, len, data); return);
   out_of_bound(addr);
