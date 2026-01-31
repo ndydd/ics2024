@@ -70,5 +70,15 @@ void map(AddrSpace *as, void *va, void *pa, int prot) {
 }
 
 Context *ucontext(AddrSpace *as, Area kstack, void *entry) {
-  return NULL;
+  Context *c = (Context *)(kstack.end - sizeof(Context));
+
+  memset(c, 0, sizeof(Context));
+  
+  c->mepc = (uintptr_t)entry;
+
+  // 允许中断，和 kcontext 类似
+  //c->mstatus = MSTATUS_MPP | MSTATUS_MPIE;
+
+  // GPRx 暂时不填，由 Nanos-lite 负责
+  return c;
 }

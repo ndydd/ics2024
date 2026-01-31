@@ -19,9 +19,9 @@ struct Context {
 #define GPR1 gpr[17] // a7
 #endif
 
-#define GPR2 gpr[0]
-#define GPR3 gpr[0]
-#define GPR4 gpr[0]
-#define GPRx gpr[0]
+#define GPR2 gpr[10]  // a0: arg0
+#define GPR3 gpr[11]  // a1: arg1
+#define GPR4 gpr[12]  // a2: arg2
+#define GPRx gpr[10]  // return value (a0)
 
 #endif

@@ -26,6 +26,9 @@ Context* __am_irq_handle(Context *c) {
       // ---------------- Exceptions ----------------
       switch (code) {
         case 11:   // ECALL from M-mode (ecall)
+          ev.event = EVENT_SYSCALL;
+          c->mepc += 4;
+          break;
         case 8:    // ECALL from U-mode (if needed)
           ev.event = EVENT_YIELD;
           // ecall 返回需要 PC+4
@@ -56,7 +59,24 @@ bool cte_init(Context*(*handler)(Event, Context*)) {
 }
 
 Context *kcontext(Area kstack, void (*entry)(void *), void *arg) {
-  return NULL;
+  Context *c = (Context *)(kstack.end - sizeof(Context));
+  // 清零整个 Context
+  memset(c, 0, sizeof(Context));
+
+  // 设置入口地址
+  c->mepc = (uintptr_t)entry;
+
+  // 设置参数：a0 = arg
+  c->gpr[10] = (uintptr_t)arg;   // a0
+
+  // 设置栈指针（sp）
+  c->gpr[2] = (uintptr_t)kstack.end;
+
+  // 允许中断（MIE = 1）
+  // mstatus 的 MIE 位是 bit 3
+  c->mstatus = 0x1800;  // MPIE=1, MPP=M-mode（常用写法）
+
+  return c;
 }
 
 void yield() {
@@ -68,8 +88,15 @@ void yield() {
 }
 
 bool ienabled() {
-  return false;
+  uintptr_t mstatus;
+  asm volatile("csrr %0, mstatus" : "=r"(mstatus));
+  return (mstatus & (1 << 3)) != 0;  // MIE 位
 }
 
 void iset(bool enable) {
+  if (enable) {
+    asm volatile("csrsi mstatus, 8");  // 设置 MIE
+  } else {
+    asm volatile("csrci mstatus, 8");  // 清除 MIE
+  }
 }
