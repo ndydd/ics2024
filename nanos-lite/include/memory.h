@@ -10,5 +10,6 @@
 #define PG_ALIGN __attribute((aligned(PGSIZE)))
 
 void* new_page(size_t);
+void* pg_alloc_for_usr(int n);
 
 #endif

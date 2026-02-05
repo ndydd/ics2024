@@ -7,16 +7,63 @@
 static int evtdev = -1;
 static int fbdev = -1;
 static int screen_w = 0, screen_h = 0;
+static int canvas_w, canvas_h;
+static int canvas_x, canvas_y;
 
 uint32_t NDL_GetTicks() {
-  return 0;
+  struct timeval tv;
+  gettimeofday(&tv, NULL);
+  uint32_t t = tv.tv_sec*1000000+tv.tv_usec;
+  t /= 1000;
+  return (uint32_t)t;
 }
 
 int NDL_PollEvent(char *buf, int len) {
-  return 0;
+  static int fd = -1;
+
+  if (fd < 0) {
+    fd = open("/dev/events", 0);
+    if (fd < 0) return 0;
+  }
+
+  return read(fd, buf, len);
 }
 
+static void query_screen_size() {
+  int fd = open("/proc/dispinfo", 0, 0);
+  //assert(fd >= 0);
+
+  char buf[64];
+  int n = read(fd, buf, sizeof(buf) - 1);
+  //assert(n > 0);
+  buf[n] = '\0';
+
+  close(fd);
+
+  // 解析 WIDTH / HEIGHT
+  sscanf(buf, "WIDTH:%d\nHEIGHT:%d\n", &screen_w, &screen_h);
+}
+
+
 void NDL_OpenCanvas(int *w, int *h) {
+    
+  query_screen_size();
+  if (w && h && *w > 0 && *h > 0) {
+    // 画布不能超过屏幕
+    if (*w > screen_w) *w = screen_w;
+    if (*h > screen_h) *h = screen_h;
+  } else {
+    // 默认全屏
+    if (w) *w = screen_w;
+    if (h) *h = screen_h;
+  }
+
+  canvas_w = w ? *w : screen_w;
+  canvas_h = h ? *h : screen_h;
+ canvas_x = (screen_w - canvas_w) / 2;
+ canvas_y = (screen_h - canvas_h) / 2;
+
+  
   if (getenv("NWM_APP")) {
     int fbctl = 4;
     fbdev = 5;
@@ -37,6 +84,21 @@ void NDL_OpenCanvas(int *w, int *h) {
 }
 
 void NDL_DrawRect(uint32_t *pixels, int x, int y, int w, int h) {
+  int fb = open("/dev/fb", 0);
+  if (fb < 0) return;
+
+  for (int i = 0; i < h; i++) {
+    // 计算 framebuffer 中的字节偏移
+    size_t offset = ((y + i) * screen_w + x) * 4;
+
+    // 移动文件指针
+    lseek(fb, offset, SEEK_SET);
+
+    // 写一行像素
+    write(fb, pixels + i * w, w * 4);
+  }
+
+  close(fb);
 }
 
 void NDL_OpenAudio(int freq, int channels, int samples) {

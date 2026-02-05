@@ -7,6 +7,7 @@ size_t fs_read(int fd, void *buf, size_t len);
 size_t fs_write(int fd, const void *buf, size_t len);
 size_t fs_lseek(int fd, size_t offset, int whence);
 int fs_close(int fd);
+int mm_brk(uintptr_t brk);
 
 struct timeval {
   long tv_sec;   // 秒
@@ -15,18 +16,20 @@ struct timeval {
 
 void naive_uload(PCB *pcb, const char *filename);
 extern PCB *current;
-void context_uload(PCB *pcb, const char *filename,
+bool context_uload(PCB *pcb, const char *filename,
                    char *const argv[], char *const envp[]);
                    void switch_boot_pcb() ;
 
 
 void do_syscall(Context *c) {
+  //assert(!ienabled());
   uintptr_t a[4];
   a[0] = c->GPR1;
   a[1] = c->GPR2;
   a[2] = c->GPR3;
   a[3] = c->GPR4;
-  //Log("SYSCALL: %d", a[0]);
+  // Log("SYSCALL: %d", a[0]);
+
   switch (a[0]) {
     case SYS_yield:
       yield();          // 主动让出 CPU
@@ -37,6 +40,8 @@ void do_syscall(Context *c) {
     //   c->GPRx = 0;      // 返回值写回 a0
     //   break;
     case SYS_exit:{
+// halt(a[1]);
+
       context_uload(current, "/bin/nterm", NULL, NULL);
 
   // 切换 boot pcb（PA 中通常需要）
@@ -74,8 +79,14 @@ void do_syscall(Context *c) {
 //     }
 
 case SYS_brk: {
-      c->GPRx = 0; 
-      break;
+  uintptr_t brk = c->GPRx;
+
+  // 调用内存管理逻辑
+  int ret = mm_brk(brk);
+
+  // a0 返回结果（0 成功）
+  c->GPRx = ret;
+  break;
     }
 
 case SYS_open:
@@ -126,9 +137,12 @@ case SYS_open:
   char *const *argv = (char *const *)a[2];
   char *const *envp = (char *const *)a[3];
 
-
+  Log("SYSCALL-execve: %s, argv is %s", filename, argv[0]);
   // 用当前 PCB 原地加载新程序
-  context_uload(current, filename, argv, envp);
+  if (!context_uload(current, filename, argv, envp)){
+    c->GPRx = -2;
+    break;
+  }
 
   // 切换 boot pcb（PA 中通常需要）
   switch_boot_pcb();
@@ -142,6 +156,7 @@ case SYS_open:
 
     default: panic("Unhandled syscall ID = %d", a[0]);
   }
+  //assert(!ienabled());
 }
 
 

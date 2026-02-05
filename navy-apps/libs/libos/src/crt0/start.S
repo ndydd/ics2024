@@ -29,6 +29,8 @@ _start:
   jal call_main
 
 #elif defined(__riscv)
+  mv sp, a0          # a0 = argc 地址
+  mv a0, sp          # a0 = &argc
   mv s0, zero
   jal call_main
 

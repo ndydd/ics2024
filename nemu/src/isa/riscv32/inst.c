@@ -71,6 +71,7 @@ static word_t csr_read(int csr) {
     case 0x340: return cpu.csr.mscratch;
     case 0x341: return cpu.csr.mepc;
     case 0x342: return cpu.csr.mcause;
+    case 0x180: return cpu.csr.satp; 
     default:
       panic("Unimplemented CSR read: %x", csr);
       return 0;
@@ -85,6 +86,7 @@ static void csr_write(int csr, word_t val) {
     case 0x340: cpu.csr.mscratch = val; break;
     case 0x341: cpu.csr.mepc = val; break;
     case 0x342: cpu.csr.mcause = val; break;
+    case 0x180: cpu.csr.satp = val; break;
     default:
       panic("Unimplemented CSR write: %x", csr);
   }
@@ -139,6 +141,21 @@ static int decode_exec(Decode *s) {
   INSTPAT("???????????? ????? 001 ????? 1110011", csrrw, I, {word_t old = csr_read(imm);csr_write(imm, src1);   /* src1 已由 decode 提供为 rs1 寄存器的值 */R(rd) = old;});
   INSTPAT("???????????? ????? 010 ????? 1110011", csrrs, I, {word_t old = csr_read(imm);if (src1 != 0) {csr_write(imm, old | src1);}R(rd) = old;});
   INSTPAT("???????????? ????? 011 ????? 1110011", csrrc, I, {word_t old = csr_read(imm);if (src1 != 0) {csr_write(imm, old & ~src1);}R(rd) = old;});
+  INSTPAT("???????????? ????? 110 ????? 1110011", csrsi, I, {
+    word_t old = csr_read(imm);
+    if (src1 != 0) {          // src1 = zimm
+      csr_write(imm, old | src1);
+    }
+    R(rd) = old;
+  });
+  INSTPAT("???????????? ????? 111 ????? 1110011", csrci, I, {
+    word_t old = csr_read(imm);
+    if (src1 != 0) {          // src1 = zimm
+      csr_write(imm, old & ~src1);
+    }
+    R(rd) = old;
+  });
+
 
 
 // INSTPAT("???????????? ????? 001 ????? 1110011", csrrw, I, {
@@ -199,8 +216,7 @@ static int decode_exec(Decode *s) {
   //fall back
   INSTPAT("0000000 00001 00000 000 00000 11100 11", ebreak , N, NEMUTRAP(s->pc, R(10))); // R(10) is $a0
   INSTPAT("000000000000 00000 000 00000 11100 11", ecall, N, s->dnpc = isa_raise_intr(11, s->pc););
-  INSTPAT("00110000001000000000000001110011", mret, N, {s->dnpc = rtl_mret();
-});
+  INSTPAT("00110000001000000000000001110011", mret, N, {s->dnpc = rtl_mret();});
 
   INSTPAT("??????? ????? ????? ??? ????? ????? ??", inv    , N, INV(s->pc));
   INSTPAT_END();

@@ -1,6 +1,7 @@
 #include <nterm.h>
 #include <SDL.h>
 #include <SDL_bdf.h>
+#include <stdio.h>
 
 static const char *font_fname = "/share/fonts/Courier-7.bdf";
 static BDF_Font *font = NULL;
@@ -11,6 +12,7 @@ void builtin_sh_run();
 void extern_app_run(const char *app_path);
 
 int main(int argc, char *argv[]) {
+  printf("Enter Nterm\n");
   SDL_Init(0);
   font = new BDF_Font(font_fname);
 
@@ -18,7 +20,6 @@ int main(int argc, char *argv[]) {
   int win_w = font->w * W;
   int win_h = font->h * H;
   screen = SDL_SetVideoMode(win_w, win_h, 32, SDL_HWSURFACE);
-
   term = new Terminal(W, H);
 
   if (argc < 2) { builtin_sh_run(); }
@@ -29,6 +30,9 @@ int main(int argc, char *argv[]) {
 }
 
 static void draw_ch(int x, int y, char ch, uint32_t fg, uint32_t bg) {
+  //   if (x >= screen->w || y >= screen->h) return;
+  // if (x + font->w <= 0 || y + font->h <= 0) return;
+
   SDL_Surface *s = BDF_CreateSurface(font, ch, fg, bg);
   SDL_Rect dstrect = { .x = x, .y = y };
   SDL_BlitSurface(s, NULL, screen, &dstrect);

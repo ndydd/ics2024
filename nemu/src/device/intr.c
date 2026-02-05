@@ -16,4 +16,7 @@
 #include <isa.h>
 
 void dev_raise_intr() {
+
+    //cpu.csr.mstatus = (cpu.csr.mstatus & ~(1 << 3));
+    cpu.INTR = true;
 }

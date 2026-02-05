@@ -30,6 +30,8 @@ uint64_t g_nr_guest_inst = 0;
 static uint64_t g_timer = 0; // unit: us
 static bool g_print_step = false;
 
+
+
 //My Code
 IFDEF(CONFIG_ITRACE,static char iringbuf[16][128]);
 IFDEF(CONFIG_ITRACE,static int iringIndex = 0);
@@ -93,6 +95,17 @@ static void execute(uint64_t n) {
     trace_and_difftest(&s, cpu.pc);
     if (nemu_state.state != NEMU_RUNNING) break;
     IFDEF(CONFIG_DEVICE, device_update());
+
+    uint32_t mstatus = cpu.csr.mstatus;
+    uint32_t mie = (mstatus >> 3) & 0x1;
+    if (mie != 0){
+      word_t intr = isa_query_intr();
+      if (intr != INTR_EMPTY) {
+        //Log("timer intr");
+        cpu.pc = isa_raise_intr(intr, cpu.pc);
+      }
+    }
+
   }
 }
 

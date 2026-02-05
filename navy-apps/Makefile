@@ -1,4 +1,5 @@
 # Makefile for Navy Applications and Libraries
+VME ?= 1
 
 ### *Get a more readable version of this Makefile* by `make html` (requires python-markdown)
 html:
@@ -177,8 +178,8 @@ $(CLEAN_ALL):
 .PHONY: clean-all $(CLEAN_ALL)
 
 ### Build fsimg and ramdisk for Nanos-lite
-APPS =
-TESTS = dummy hello
+APPS = am-kernels nterm fceux bird
+TESTS = exec-test dummy hello
 
 fsimg: $(addprefix apps/, $(APPS)) $(addprefix tests/, $(TESTS))
 	-for t in $^; do $(MAKE) -s -C $(NAVY_HOME)/$$t install; done

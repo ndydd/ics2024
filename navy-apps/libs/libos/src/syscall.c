@@ -61,42 +61,93 @@ void _exit(int status) {
 }
 
 int _open(const char *path, int flags, mode_t mode) {
-  _exit(SYS_open);
-  return 0;
+  return _syscall_(
+    SYS_open,
+    (intptr_t)path,
+    (intptr_t)flags,
+    (intptr_t)mode
+  );
 }
 
 int _write(int fd, void *buf, size_t count) {
-  _exit(SYS_write);
-  return 0;
+  //_exit(SYS_write);
+  return _syscall_(SYS_write, fd, (intptr_t)buf, count);
+  //return 0;
 }
 
+extern char _end;
+static uintptr_t program_break = 0;
+
 void *_sbrk(intptr_t increment) {
-  return (void *)-1;
+  //return (void *)-1;
+  if (program_break == 0) {
+    // 第一次调用时，program break 初始化为 _end 的地址
+    program_break = (uintptr_t)&_end;
+  }
+  
+  // 2. 计算新 program break (new_brk)
+  uintptr_t old_brk = program_break;
+  uintptr_t new_brk = old_brk + increment;
+  
+  // 3. 通过 SYS_brk 系统调用设置新 program break
+  // SYS_brk 接收 new_brk 作为参数
+  int result = _syscall_(SYS_brk, new_brk, 0, 0); 
+
+  // 4. 检查系统调用结果
+  if (result == 0) {
+    // SYS_brk 成功 (返回 0)
+    
+    // 更新记录的 program break 位置
+    program_break = new_brk; 
+    
+    // 返回旧 program break 的位置
+    return (void *)old_brk;
+  } else {
+    // SYS_brk 失败 (通常返回 -1 或一个非 0 值)
+    
+    // 返回 -1 (POSIX 规范)
+    return (void *)-1; 
+  }
 }
 
 int _read(int fd, void *buf, size_t count) {
-  _exit(SYS_read);
-  return 0;
+  return _syscall_(
+    SYS_read,
+    (intptr_t)fd,
+    (intptr_t)buf,
+    (intptr_t)count
+  );
 }
 
 int _close(int fd) {
-  _exit(SYS_close);
-  return 0;
+  return _syscall_(
+    SYS_close,
+    (intptr_t)fd,
+    0,
+    0
+  );
 }
 
 off_t _lseek(int fd, off_t offset, int whence) {
-  _exit(SYS_lseek);
-  return 0;
+  return _syscall_(
+    SYS_lseek,
+    (intptr_t)fd,
+    (intptr_t)offset,
+    (intptr_t)whence
+  );
 }
 
 int _gettimeofday(struct timeval *tv, struct timezone *tz) {
-  _exit(SYS_gettimeofday);
-  return 0;
+  return _syscall_(SYS_gettimeofday,
+                   (intptr_t)tv,
+                   (intptr_t)tz,
+                   0);
 }
 
 int _execve(const char *fname, char * const argv[], char *const envp[]) {
-  _exit(SYS_execve);
-  return 0;
+    return _syscall_(SYS_execve, (intptr_t)fname,
+                   (intptr_t)argv, (intptr_t)envp);
+
 }
 
 // Syscalls below are not used in Nanos-lite.

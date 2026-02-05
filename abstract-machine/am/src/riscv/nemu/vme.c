@@ -2,8 +2,11 @@
 #include <nemu.h>
 #include <klib.h>
 
+#define PTE_PPN_SHIFT 10
+
+
 static AddrSpace kas = {};
-static void* (*pgalloc_usr)(int) = NULL;
+void* (*pgalloc_usr)(int) = NULL;
 static void (*pgfree_usr)(void*) = NULL;
 static int vme_enable = 0;
 
@@ -58,27 +61,94 @@ void unprotect(AddrSpace *as) {
 
 void __am_get_cur_as(Context *c) {
   c->pdir = (vme_enable ? (void *)get_satp() : NULL);
+  //printf("Get satp: %x\n", c->pdir);
 }
 
 void __am_switch(Context *c) {
   if (vme_enable && c->pdir != NULL) {
     set_satp(c->pdir);
+    //printf("Set satp: %x\n", c->pdir);
   }
 }
 
 void map(AddrSpace *as, void *va, void *pa, int prot) {
+  uintptr_t vaddr = (uintptr_t)va;
+  uintptr_t paddr = (uintptr_t)pa;
+  //assert(vaddr == paddr);
+  // Sv32: 10 bits + 10 bits
+  int vpn1 = (vaddr >> 22) & 0x3ff;
+  int vpn0 = (vaddr >> 12) & 0x3ff;
+
+  PTE *pgdir = (PTE *)as->ptr;
+
+  // 一级页表项
+  PTE pde = pgdir[vpn1];
+
+  PTE *pgtab = NULL;
+
+  if (!(pde & PTE_V)) {
+    // 申请二级页表
+    // pgtab = (PTE *)pgalloc_usr(1);
+    // memset(pgtab, 0, PGSIZE);
+
+
+    pgtab = (PTE *)pgalloc_usr(PGSIZE);
+    memset(pgtab, 0, PGSIZE);
+
+
+    // 填写一级页表项
+    pgdir[vpn1] =
+      ((uintptr_t)pgtab >> 12) << PTE_PPN_SHIFT | PTE_V;
+  } else {
+    // 已存在二级页表
+    pgtab = (PTE *)(((pde >> PTE_PPN_SHIFT) << 12));
+  }
+
+  // 填写二级页表项（叶子 PTE）
+  pgtab[vpn0] =
+    ((paddr >> 12) << PTE_PPN_SHIFT) |
+    PTE_V | PTE_R | PTE_W | PTE_X;  
+
+    // if ((uintptr_t)va < 0x40190000){
+
+    // printf("map va=%x pa=%x root = %x\n",va, pa,as->ptr);
+    // printf("VPN1=%d\n", vpn1);
+    // }
+    // if (((uintptr_t)pa & 0xfff) != 0){
+    // printf("map va=%x pa=%x\n", va, pa);
+    // assert(((uintptr_t)pa & 0xfff) == 0);
+
+    // }
+    // if ((uintptr_t)va == 0x40013000){
+    //   printf("map va=%x pa=%x\n", va, pa);
+    // }
+
 }
 
 Context *ucontext(AddrSpace *as, Area kstack, void *entry) {
-  Context *c = (Context *)(kstack.end - sizeof(Context));
-
+  Context *c = (Context *)ROUNDDOWN((kstack.end - sizeof(Context)), PGSIZE);
   memset(c, 0, sizeof(Context));
   
   c->mepc = (uintptr_t)entry;
+  c->pdir = as->ptr;
+  printf("ucontext start:%x, end:%x\n", (uintptr_t)(c), (uintptr_t)c+sizeof(Context));
+  //c->pdir = &kas;
 
-  // 允许中断，和 kcontext 类似
-  //c->mstatus = MSTATUS_MPP | MSTATUS_MPIE;
+  //c->gpr[2] = (uintptr_t)as->area.end;   // 或 ustack.end
 
-  // GPRx 暂时不填，由 Nanos-lite 负责
+  // 4. 标记这是用户态 Context
+
+  c->np = USER;
+
+  // asm volatile("csrw mscratch, %0" :: "r"(kstack.end));
+  // printf("kstack end is %x\n", kstack.end);
+
+  c->mstatus = (1 << 7);
+  //printf("u set MPIE=1\n");
+  //c->mstatus = (1 << 7) | (0 << 11);
+  //c->mstatus = 0;
+  //asm volatile("csrw mscratch, %0" :: "r"(kstack.end));
+  //printf("ucontext mscratch=%x\n", kstack.end);
+
   return c;
 }

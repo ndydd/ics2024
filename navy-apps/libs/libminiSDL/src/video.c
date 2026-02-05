@@ -7,12 +7,76 @@
 void SDL_BlitSurface(SDL_Surface *src, SDL_Rect *srcrect, SDL_Surface *dst, SDL_Rect *dstrect) {
   assert(dst && src);
   assert(dst->format->BitsPerPixel == src->format->BitsPerPixel);
+  int bpp = src->format->BitsPerPixel / 8;
+
+//   assert(src->pitch >= src->w * bpp);
+// assert(dst->pitch >= dst->w * bpp);
+// assert((uintptr_t)dst->pixels % bpp == 0);
+
+  // source rectangle
+  int sx = srcrect ? srcrect->x : 0;
+  int sy = srcrect ? srcrect->y : 0;
+  int sw = srcrect ? srcrect->w : src->w;
+  int sh = srcrect ? srcrect->h : src->h;
+
+  // destination position
+  int dx = dstrect ? dstrect->x : 0;
+  int dy = dstrect ? dstrect->y : 0;
+
+  for (int y = 0; y < sh; y++) {
+    void *src_line = (uint8_t *)src->pixels +
+                     ((sy + y) * src->w + sx) * bpp;
+    void *dst_line = (uint8_t *)dst->pixels +
+                     ((dy + y) * dst->w + dx) * bpp;
+
+    memcpy(dst_line, src_line, sw * bpp);  //break here
+  }
+
+  // for (int y = 0; y < sh; y++) {
+  // uint8_t *src_line = (uint8_t *)src->pixels +
+  //   (sy + y) * src->pitch + sx * bpp;
+
+  // uint8_t *dst_line = (uint8_t *)dst->pixels +
+  //   (dy + y) * dst->pitch + dx * bpp;
+
+  // memcpy(dst_line, src_line, sw * bpp);
+// }
+
 }
 
 void SDL_FillRect(SDL_Surface *dst, SDL_Rect *dstrect, uint32_t color) {
+  assert(dst);
+  assert(dst->format->BitsPerPixel == 32);
+
+  int x = dstrect ? dstrect->x : 0;
+  int y = dstrect ? dstrect->y : 0;
+  int w = dstrect ? dstrect->w : dst->w;
+  int h = dstrect ? dstrect->h : dst->h;
+
+  uint32_t *pixels = (uint32_t *)dst->pixels;
+
+  for (int j = 0; j < h; j++) {
+    uint32_t *row = pixels + (y + j) * dst->w + x;
+    for (int i = 0; i < w; i++) {
+      row[i] = color;
+    }
+  }
 }
 
 void SDL_UpdateRect(SDL_Surface *s, int x, int y, int w, int h) {
+  assert(s);
+
+  if (w == 0 || h == 0) {
+    x = 0;
+    y = 0;
+    w = s->w;
+    h = s->h;
+  }
+
+  uint32_t *pixels = (uint32_t *)s->pixels +
+                     y * s->w + x;
+
+  NDL_DrawRect(pixels, x, y, w, h);
 }
 
 // APIs below are already implemented.
@@ -35,6 +99,7 @@ SDL_Surface* SDL_CreateRGBSurface(uint32_t flags, int width, int height, int dep
   assert(s);
   s->flags = flags;
   s->format = malloc(sizeof(SDL_PixelFormat));
+  
   assert(s->format);
   if (depth == 8) {
     s->format->palette = malloc(sizeof(SDL_Palette));
@@ -63,7 +128,6 @@ SDL_Surface* SDL_CreateRGBSurface(uint32_t flags, int width, int height, int dep
     s->pixels = malloc(s->pitch * height);
     assert(s->pixels);
   }
-
   return s;
 }
 

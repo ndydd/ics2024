@@ -18,7 +18,7 @@ static int screen_w = 0;
 static int screen_h = 0;
 
 size_t serial_write(const void *buf, size_t offset, size_t len) {
-  yield();
+  //yield();
   const char *p = buf;
   for (size_t i = 0; i < len; i++) {
     putch(p[i]);   // 或 putchar
@@ -29,7 +29,7 @@ size_t serial_write(const void *buf, size_t offset, size_t len) {
 }
 
 size_t events_read(void *buf, size_t offset, size_t len) {
-  yield();
+  //yield();
   AM_INPUT_KEYBRD_T ev;
   ioe_read(AM_INPUT_KEYBRD, &ev);
 
@@ -74,7 +74,7 @@ size_t dispinfo_read(void *buf, size_t offset, size_t len) {
 }
 
 size_t fb_write(const void *buf, size_t offset, size_t len) {
-  yield();
+  //yield();
 
 
 if (len == 0) return 0;
