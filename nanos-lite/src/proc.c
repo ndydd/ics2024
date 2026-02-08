@@ -381,7 +381,7 @@ void init_proc() {
 }
 
 static int scheduleIdx = 0;
-static int scheduleCount = 10;
+static int scheduleCount = 100;
 
 Context* schedule(Context *prev) {
   //assert(!ienabled());
@@ -389,9 +389,9 @@ Context* schedule(Context *prev) {
     current->cp = prev;
   }
 
-    AM_INPUT_KEYBRD_T ev = io_read(AM_INPUT_KEYBRD);
-  if (ev.keydown && ev.keycode == AM_KEY_F1) fg_pcb=0;
-  else if (ev.keydown && ev.keycode == AM_KEY_F2) fg_pcb=2;
+  //   AM_INPUT_KEYBRD_T ev = io_read(AM_INPUT_KEYBRD);
+  // if (ev.keydown && ev.keycode == AM_KEY_F1) fg_pcb=0;
+  // else if (ev.keydown && ev.keycode == AM_KEY_F2) fg_pcb=2;
 
 
 
